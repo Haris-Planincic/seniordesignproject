@@ -1,0 +1,108 @@
+<!-- Header-->
+<header class="bg-dark py-5">
+    <div class="container px-4 px-lg-5 my-5">
+        <div class="text-center text-white">
+            <h1 class="display-4 fw-bolder">PRODUCTS</h1>
+        </div>
+    </div>
+</header>
+
+<!-- Section-->
+<section class="py-5">
+    <div class="container px-4 px-lg-5 mt-5">
+        <div class="mb-4 text-center">
+            <input type="text" id="searchBar" class="form-control" placeholder="Search for a product...">
+        </div>
+        <div id="product-list" class="row gx-4 gx-lg-5 row-cols-2 row-cols-md-3 row-cols-xl-4 justify-content-center">
+            <!-- Products will be injected here -->
+        </div>
+    </div>
+</section>
+
+<footer class="py-5 bg-dark">
+    <div class="container">
+        <p class="m-0 text-center text-white">Copyright &copy; Haris Planincic 2024</p>
+    </div>
+</footer>
+
+<!-- Include jQuery -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<!-- Include payment and product services -->
+<script src="../services/productService.js"></script>
+<script src="../services/paymentService.js"></script>
+
+<script>
+    async function renderProducts() {
+        const products = await productService.getAllProducts();
+        const container = document.getElementById("product-list");
+        container.innerHTML = "";
+
+        products.forEach(product => {
+            const isSold = product.isSold === 1 || product.isSold === true;
+
+            const card = document.createElement("div");
+            card.className = "col mb-5 product";
+            card.innerHTML = `
+                <div class="card h-100" data-product-id="${product.productId}">
+                    <img class="card-img-top" src="${product.productImage}" alt="${product.productName}" />
+                    <div class="card-body p-4">
+                        <div class="text-center">
+                            <h5 class="fw-bolder">${product.productName}</h5>
+                            $${parseFloat(product.productPrice).toFixed(2)}
+                        </div>
+                    </div>
+                    <div class="card-footer p-4 pt-0 border-top-0 bg-transparent">
+                        <div class="text-center">
+                            ${isSold
+                                ? `<button class="btn btn-danger mt-auto" disabled>Sold</button>`
+                                : `<button class="btn btn-outline-dark mt-auto purchase-btn" type="button">Purchase</button>`
+                            }
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    $(document).ready(() => {
+        renderProducts();
+
+        // Live search
+        $('#searchBar').on('keyup', function () {
+            const input = this.value.toLowerCase();
+            $('.product').each(function () {
+                const title = $(this).find("h5").text().toLowerCase();
+                $(this).toggle(title.includes(input));
+            });
+        });
+
+        // Purchase button handler
+        $(document).on('click', '.purchase-btn', async function () {
+            const token = localStorage.getItem('jwt_token');
+
+            if (!token) {
+                window.location.hash = '#register';
+                return;
+            }
+
+            const button = $(this);
+            const card = button.closest(".card");
+            const productId = card.data("product-id") || card.attr("data-product-id");
+
+            const result = await paymentService.createPayment(productId);
+
+            if (result) {
+                button.text("Purchased")
+                    .removeClass("btn-outline-dark")
+                    .addClass("btn-success")
+                    .prop("disabled", true);
+
+                // Optional: Refresh list so it renders "Sold"
+                renderProducts();
+            } else {
+                alert("Error processing payment.");
+            }
+        });
+    });
+</script>
